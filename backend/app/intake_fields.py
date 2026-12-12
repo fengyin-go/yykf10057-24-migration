@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Intake(BaseModel):
@@ -219,6 +219,55 @@ class ReportInput(Intake):
         alias='附注',
         default=None,
     )
+
+
+class ReportIntegerInput(Intake):
+    """新登记方式：校验行数/通过行数/异常行数必须是可验证的非负整数。
+
+    含义不明的值在入口即被拒绝（422），不会落成待校正记录，更不会默认为 0。
+    旧客户端继续使用 ReportInput 的字符串字段契约。
+    """
+    field_1: str = Field(
+        alias='任务编号',
+        min_length=1,
+    )
+    field_2: int = Field(
+        alias='校验行数_整数',
+        ge=0,
+    )
+    field_3: int = Field(
+        alias='通过行数_整数',
+        ge=0,
+    )
+    field_4: int | None = Field(
+        alias='异常行数_整数',
+        default=None,
+        ge=0,
+    )
+    field_5: str | None = Field(
+        alias='登记编号',
+        default=None,
+    )
+    field_6: str | None = Field(
+        alias='负责人',
+        default=None,
+    )
+    field_7: str | None = Field(
+        alias='生效版本',
+        default=None,
+    )
+    field_8: str | None = Field(
+        alias='附注',
+        default=None,
+    )
+
+    @model_validator(mode='after')
+    def _check_row_consistency(self):
+        if self.field_3 > self.field_2:
+            raise ValueError('通过行数不能大于校验行数')
+        if self.field_4 is not None and self.field_3 + self.field_4 != self.field_2:
+            raise ValueError('通过行数与异常行数之和应等于校验行数')
+        return self
 
 
 class AnomalyInput(Intake):
